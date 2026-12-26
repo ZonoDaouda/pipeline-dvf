@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: dvf
+      POSTGRES_PASSWORD: dvf      # projet local uniquement
+      POSTGRES_DB: dvf
+    ports:
+      - "127.0.0.1:5433:5432"     # 5433 pour ne pas gêner un PostgreSQL déjà installé
+    volumes:
+      - donnees_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dvf -d dvf"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  airflow:
+    build: .
+    command: standalone
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"   # pas de connexion à saisir en local
+      PYTHONPATH: /opt/airflow/projet/src
+      DVF_DOSSIER_DONNEES: /opt/airflow/projet/data
+      DVF_ANNEE: "2025"
+      DVF_DEPARTEMENTS: "94"      # plusieurs départements : "94,75,92"
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_DB: dvf
+      PG_USER: dvf
+      PG_PASSWORD: dvf
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./src:/opt/airflow/projet/src
+      - ./sql:/opt/airflow/projet/sql
+      - ./data:/opt/airflow/projet/data
+
+volumes:
+  donnees_postgres:
